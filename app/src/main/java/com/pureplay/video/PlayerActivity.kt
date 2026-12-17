@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Rational
 import android.view.GestureDetector
 import android.view.MotionEvent
@@ -50,7 +51,7 @@ class PlayerActivity : AppCompatActivity() {
         private const val PREFS_POSITIONS = "playback_positions"
         private const val SEEK_STEP_MS = 10_000L
         private const val SEEKBAR_MAX = 10_000L
-        private const val SCRUB_WATCHDOG_MS = 90L
+        private const val SCRUB_MIN_INTERVAL_MS = 32L
         private const val AUTO_HIDE_DELAY_MS = 3_500L
         private const val MIN_SCALE = 0.75f
         private const val MAX_SCALE = 6.0f
@@ -68,9 +69,10 @@ class PlayerActivity : AppCompatActivity() {
     private var isLocked = false
     private var isUserSeeking = false
     private var wasPlayingBeforeSeek = false
-    private var isSeekInFlight = false
     private var pendingScrubMs = -1L
     private var lastDispatchedScrubMs = -1L
+    private var lastScrubDispatchTime = 0L
+    private var scrubFlushScheduled = false
     private var isLongPressSpeed = false
     private var normalSpeed = 1.0f
     private val speedOptions = floatArrayOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
@@ -135,8 +137,8 @@ class PlayerActivity : AppCompatActivity() {
     private val hideDoubleTapLeftRunnable = Runnable { binding.tvDoubleTapLeft.visibility = View.GONE }
     private val hideDoubleTapRightRunnable = Runnable { binding.tvDoubleTapRight.visibility = View.GONE }
     private val hideUnlockRunnable = Runnable { binding.btnUnlockFloating.visibility = View.GONE }
-    private val scrubTimeoutRunnable = Runnable {
-        isSeekInFlight = false
+    private val flushScrubRunnable = Runnable {
+        scrubFlushScheduled = false
         if ((isUserSeeking || swipeMode == SwipeMode.SEEK) &&
             pendingScrubMs >= 0L && pendingScrubMs != lastDispatchedScrubMs
         ) {
@@ -259,15 +261,6 @@ class PlayerActivity : AppCompatActivity() {
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_READY && isSeekInFlight) {
-                    isSeekInFlight = false
-                    handler.removeCallbacks(scrubTimeoutRunnable)
-                    if ((isUserSeeking || swipeMode == SwipeMode.SEEK) &&
-                        pendingScrubMs >= 0L && pendingScrubMs != lastDispatchedScrubMs
-                    ) {
-                        dispatchScrubSeek(pendingScrubMs)
-                    }
-                }
                 if (playbackState == Player.STATE_ENDED) {
                     showControls()
                     updatePlayPauseIcon(false)
@@ -432,6 +425,9 @@ class PlayerActivity : AppCompatActivity() {
                 if (wasPlayingBeforeSeek) {
                     player?.pause()
                 }
+                // Ensure a fresh immediate frame update when the user starts dragging.
+                lastDispatchedScrubMs = -1L
+                lastScrubDispatchTime = 0L
                 handler.removeCallbacks(hideControlsRunnable)
             }
 
@@ -823,26 +819,37 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun requestScrubSeek(targetMs: Long) {
         pendingScrubMs = targetMs
-        if (!isSeekInFlight && targetMs != lastDispatchedScrubMs) {
+        if (targetMs == lastDispatchedScrubMs) return
+        val now = SystemClock.uptimeMillis()
+        val elapsed = now - lastScrubDispatchTime
+        if (elapsed >= SCRUB_MIN_INTERVAL_MS) {
+            handler.removeCallbacks(flushScrubRunnable)
+            scrubFlushScheduled = false
             dispatchScrubSeek(targetMs)
+        } else if (!scrubFlushScheduled) {
+            // Coalesce rapid drag events and always seek to the latest position.
+            scrubFlushScheduled = true
+            handler.postDelayed(flushScrubRunnable, SCRUB_MIN_INTERVAL_MS - elapsed)
         }
     }
 
     private fun dispatchScrubSeek(targetMs: Long) {
         val p = player ?: return
         lastDispatchedScrubMs = targetMs
-        isSeekInFlight = true
+        lastScrubDispatchTime = SystemClock.uptimeMillis()
         p.seekTo(targetMs)
-        handler.removeCallbacks(scrubTimeoutRunnable)
-        handler.postDelayed(scrubTimeoutRunnable, SCRUB_WATCHDOG_MS)
     }
 
     private fun finishScrubSeek(targetMs: Long) {
-        handler.removeCallbacks(scrubTimeoutRunnable)
-        isSeekInFlight = false
+        handler.removeCallbacks(flushScrubRunnable)
+        scrubFlushScheduled = false
+        val shouldSeek = targetMs != lastDispatchedScrubMs
         pendingScrubMs = -1L
         lastDispatchedScrubMs = -1L
-        player?.seekTo(targetMs)
+        lastScrubDispatchTime = 0L
+        if (shouldSeek) {
+            player?.seekTo(targetMs)
+        }
     }
 
     private fun updateProgress() {
@@ -1042,11 +1049,12 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun releasePlayer() {
         stopProgressLoop()
-        handler.removeCallbacks(scrubTimeoutRunnable)
+        handler.removeCallbacks(flushScrubRunnable)
         handler.removeCallbacks(hideControlsRunnable)
-        isSeekInFlight = false
+        scrubFlushScheduled = false
         pendingScrubMs = -1L
         lastDispatchedScrubMs = -1L
+        lastScrubDispatchTime = 0L
         wasPlayingBeforeSeek = false
         isLongPressSpeed = false
         binding.playerView.player = null

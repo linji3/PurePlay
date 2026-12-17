@@ -8,9 +8,9 @@ An ultra-minimalist, ad-free, zero-network-permission Android local video player
 
 ## Download / 下载安装
 
-Go to [Releases](../../releases) to download the latest `PurePlay-v1.3.0.apk` (Android 8.0+).
+Go to [Releases](../../releases) to download the latest `PurePlay-v1.3.1.apk` (Android 8.0+).
 
-前往 [Releases](../../releases) 页面下载最新版 `PurePlay-v1.3.0.apk`（支持 Android 8.0 及以上系统）。
+前往 [Releases](../../releases) 页面下载最新版 `PurePlay-v1.3.1.apk`（支持 Android 8.0 及以上系统）。
 
 ---
 
