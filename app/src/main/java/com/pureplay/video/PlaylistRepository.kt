@@ -3,6 +3,7 @@ package com.pureplay.video
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.UUID
 
 data class AudioTrack(
@@ -12,7 +13,9 @@ data class AudioTrack(
     val durationMs: Long = 0L,
     val folderName: String = "",
     val folderUri: String = "",
-    val displayName: String = ""
+    val displayName: String = "",
+    val folderKey: String = "",
+    val albumArtUri: String = ""
 )
 
 data class UserPlaylist(
@@ -25,10 +28,53 @@ object PlaylistRepository {
 
     private const val PREFS_NAME = "pureplay_playlists"
     private const val KEY_DATA = "playlists_json"
+    private const val FILE_NAME = "playlists.json"
+    private const val CORRUPT_BACKUP_NAME = "playlists.json.corrupt"
 
-    fun getAllPlaylists(context: Context): MutableList<UserPlaylist> {
-        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_DATA, null) ?: return mutableListOf()
+    private val lock = Any()
+
+    private fun dataFile(context: Context): File = File(context.applicationContext.filesDir, FILE_NAME)
+
+    private fun readRaw(context: Context): String? {
+        val file = dataFile(context)
+        if (file.exists()) {
+            return try {
+                file.readText(Charsets.UTF_8)
+            } catch (_: Exception) {
+                null
+            }
+        }
+        // Migrate legacy SharedPreferences storage once.
+        val prefs = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val legacy = prefs.getString(KEY_DATA, null)
+        if (!legacy.isNullOrEmpty()) {
+            writeRaw(context, legacy)
+            prefs.edit().remove(KEY_DATA).apply()
+        }
+        return legacy
+    }
+
+    private fun writeRaw(context: Context, raw: String) {
+        val file = dataFile(context)
+        val tmp = File(file.parentFile, "$FILE_NAME.tmp")
+        try {
+            tmp.writeText(raw, Charsets.UTF_8)
+            if (file.exists()) file.delete()
+            if (!tmp.renameTo(file)) {
+                file.writeText(raw, Charsets.UTF_8)
+                tmp.delete()
+            }
+        } catch (_: Exception) {
+            try {
+                tmp.delete()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun getAllPlaylists(context: Context): MutableList<UserPlaylist> = synchronized(lock) {
+        val raw = readRaw(context) ?: return mutableListOf()
         val list = mutableListOf<UserPlaylist>()
         try {
             val arr = JSONArray(raw)
@@ -48,48 +94,63 @@ object PlaylistRepository {
                             durationMs = t.optLong("durationMs", 0L),
                             folderName = t.optString("folderName", ""),
                             folderUri = t.optString("folderUri", ""),
-                            displayName = t.optString("displayName", "")
+                            displayName = t.optString("displayName", ""),
+                            folderKey = t.optString("folderKey", ""),
+                            albumArtUri = t.optString("albumArtUri", "")
                         )
                     )
                 }
                 list.add(UserPlaylist(id, name, tracks))
             }
         } catch (_: Exception) {
+            // Keep a backup of corrupted data instead of silently overwriting it later.
+            try {
+                val file = dataFile(context)
+                if (file.exists()) {
+                    file.copyTo(File(file.parentFile, CORRUPT_BACKUP_NAME), overwrite = true)
+                }
+            } catch (_: Exception) {
+            }
+            return mutableListOf()
         }
         return list
     }
 
-    fun getPlaylist(context: Context, id: String): UserPlaylist? {
-        return getAllPlaylists(context).firstOrNull { it.id == id }
+    fun getPlaylist(context: Context, id: String): UserPlaylist? = synchronized(lock) {
+        getAllPlaylists(context).firstOrNull { it.id == id }
     }
 
-    fun createPlaylist(context: Context, name: String): UserPlaylist {
+    fun createPlaylist(context: Context, name: String): UserPlaylist = synchronized(lock) {
         val all = getAllPlaylists(context)
         val playlist = UserPlaylist(
             id = UUID.randomUUID().toString(),
-            name = name.trim().ifEmpty { "新建歌单" },
+            name = name.trim().ifEmpty { context.getString(R.string.untitled_playlist) },
             tracks = mutableListOf()
         )
         all.add(0, playlist)
         saveAll(context, all)
-        return playlist
+        playlist
     }
 
     fun renamePlaylist(context: Context, id: String, newName: String) {
-        val trimmed = newName.trim()
-        if (trimmed.isEmpty()) return
-        val all = getAllPlaylists(context)
-        val idx = all.indexOfFirst { it.id == id }
-        if (idx >= 0) {
-            all[idx] = all[idx].copy(name = trimmed)
-            saveAll(context, all)
+        synchronized(lock) {
+            val trimmed = newName.trim()
+            if (trimmed.isEmpty()) return
+            val all = getAllPlaylists(context)
+            val idx = all.indexOfFirst { it.id == id }
+            if (idx >= 0) {
+                all[idx] = all[idx].copy(name = trimmed)
+                saveAll(context, all)
+            }
         }
     }
 
     fun deletePlaylist(context: Context, id: String) {
-        val all = getAllPlaylists(context)
-        if (all.removeAll { it.id == id }) {
-            saveAll(context, all)
+        synchronized(lock) {
+            val all = getAllPlaylists(context)
+            if (all.removeAll { it.id == id }) {
+                saveAll(context, all)
+            }
         }
     }
 
@@ -98,28 +159,32 @@ object PlaylistRepository {
     }
 
     fun addTracks(context: Context, playlistId: String, newTracks: List<AudioTrack>): Int {
-        if (newTracks.isEmpty()) return 0
-        val all = getAllPlaylists(context)
-        val playlist = all.firstOrNull { it.id == playlistId } ?: return 0
-        val existingUris = playlist.tracks.map { it.uri }.toHashSet()
-        var added = 0
-        for (track in newTracks) {
-            if (existingUris.add(track.uri)) {
-                playlist.tracks.add(track)
-                added++
+        synchronized(lock) {
+            if (newTracks.isEmpty()) return 0
+            val all = getAllPlaylists(context)
+            val playlist = all.firstOrNull { it.id == playlistId } ?: return 0
+            val existingUris = playlist.tracks.map { it.uri }.toHashSet()
+            var added = 0
+            for (track in newTracks) {
+                if (existingUris.add(track.uri)) {
+                    playlist.tracks.add(track)
+                    added++
+                }
             }
+            if (added > 0) {
+                saveAll(context, all)
+            }
+            return added
         }
-        if (added > 0) {
-            saveAll(context, all)
-        }
-        return added
     }
 
     fun removeTrack(context: Context, playlistId: String, uri: String) {
-        val all = getAllPlaylists(context)
-        val playlist = all.firstOrNull { it.id == playlistId } ?: return
-        if (playlist.tracks.removeAll { it.uri == uri }) {
-            saveAll(context, all)
+        synchronized(lock) {
+            val all = getAllPlaylists(context)
+            val playlist = all.firstOrNull { it.id == playlistId } ?: return
+            if (playlist.tracks.removeAll { it.uri == uri }) {
+                saveAll(context, all)
+            }
         }
     }
 
@@ -139,14 +204,13 @@ object PlaylistRepository {
                 if (t.folderName.isNotEmpty()) tObj.put("folderName", t.folderName)
                 if (t.folderUri.isNotEmpty()) tObj.put("folderUri", t.folderUri)
                 if (t.displayName.isNotEmpty()) tObj.put("displayName", t.displayName)
+                if (t.folderKey.isNotEmpty()) tObj.put("folderKey", t.folderKey)
+                if (t.albumArtUri.isNotEmpty()) tObj.put("albumArtUri", t.albumArtUri)
                 tracksArr.put(tObj)
             }
             obj.put("tracks", tracksArr)
             arr.put(obj)
         }
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_DATA, arr.toString())
-            .apply()
+        writeRaw(context, arr.toString())
     }
 }

@@ -17,6 +17,7 @@ object AudioPlaybackHelper {
     const val EXTRA_FOLDER_URI = "extra_folder_uri"
     const val EXTRA_FOLDER_NAME = "extra_folder_name"
     const val EXTRA_DISPLAY_NAME = "extra_display_name"
+    const val EXTRA_FOLDER_KEY = "extra_folder_key"
 
     fun buildControllerFuture(context: Context): ListenableFuture<MediaController> {
         val token = SessionToken(
@@ -31,11 +32,20 @@ object AudioPlaybackHelper {
             if (track.folderUri.isNotEmpty()) putString(EXTRA_FOLDER_URI, track.folderUri)
             if (track.folderName.isNotEmpty()) putString(EXTRA_FOLDER_NAME, track.folderName)
             if (track.displayName.isNotEmpty()) putString(EXTRA_DISPLAY_NAME, track.displayName)
+            if (track.folderKey.isNotEmpty()) putString(EXTRA_FOLDER_KEY, track.folderKey)
         }
         val metadata = MediaMetadata.Builder()
             .setTitle(track.title)
             .setArtist(track.artist.ifEmpty { "PurePlay" })
             .setExtras(extras)
+            .apply {
+                if (track.albumArtUri.isNotEmpty()) {
+                    try {
+                        setArtworkUri(Uri.parse(track.albumArtUri))
+                    } catch (_: Exception) {
+                    }
+                }
+            }
             .build()
         return MediaItem.Builder()
             .setMediaId(track.uri)
@@ -55,13 +65,18 @@ object AudioPlaybackHelper {
         future.addListener({
             try {
                 val controller = future.get()
-                val items = tracks.map { toMediaItem(it) }
-                controller.setMediaItems(items, startIndex.coerceIn(0, items.lastIndex), 0L)
-                if (controller.repeatMode == Player.REPEAT_MODE_OFF) {
-                    controller.repeatMode = Player.REPEAT_MODE_ALL
+                try {
+                    val items = tracks.map { toMediaItem(it) }
+                    controller.setMediaItems(items, startIndex.coerceIn(0, items.lastIndex), 0L)
+                    if (controller.repeatMode == Player.REPEAT_MODE_OFF) {
+                        controller.repeatMode = Player.REPEAT_MODE_ALL
+                    }
+                    controller.prepare()
+                    controller.play()
+                } finally {
+                    // The service keeps playing; release the short-lived controller.
+                    MediaController.releaseFuture(future)
                 }
-                controller.prepare()
-                controller.play()
                 onStarted?.invoke()
             } catch (_: Exception) {
             }

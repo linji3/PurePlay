@@ -8,16 +8,17 @@ import java.util.Locale
 
 object FolderAudioScanner {
 
+    private const val MAX_DEPTH = 12
+
     private val AUDIO_EXTENSIONS = setOf(
-        "mp3", "flac", "aac", "m4a", "wav", "ogg", "opus",
-        "wma", "ape", "alac", "aiff", "amr", "mid", "midi", "mka"
+        "mp3", "flac", "aac", "m4a", "wav", "ogg", "opus", "mka", "amr"
     )
 
     fun getTreeFolderName(context: Context, treeUri: Uri): String {
         val docId = try {
             DocumentsContract.getTreeDocumentId(treeUri)
         } catch (_: Exception) {
-            return "文件夹"
+            return context.getString(R.string.folder_fallback)
         }
         val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
         try {
@@ -35,10 +36,14 @@ object FolderAudioScanner {
             }
         } catch (_: Exception) {
         }
-        return docId.substringAfterLast(':').substringAfterLast('/').ifEmpty { "文件夹" }
+        return docId.substringAfterLast(':').substringAfterLast('/').ifEmpty { context.getString(R.string.folder_fallback) }
     }
 
-    fun scanAudioFiles(context: Context, treeUri: Uri): List<AudioTrack> {
+    fun scanAudioFiles(
+        context: Context,
+        treeUri: Uri,
+        isCancelled: () -> Boolean = { false }
+    ): List<AudioTrack> {
         try {
             context.contentResolver.takePersistableUriPermission(
                 treeUri,
@@ -54,8 +59,14 @@ object FolderAudioScanner {
         }
         val rootFolderName = getTreeFolderName(context, treeUri)
         val results = mutableListOf<AudioTrack>()
-        scanDirectory(context, treeUri, rootDocId, rootFolderName, results)
-        return results.sortedWith(compareBy({ it.folderName.lowercase(Locale.getDefault()) }, { it.title.lowercase(Locale.getDefault()) }))
+        scanDirectory(context, treeUri, rootDocId, rootFolderName, results, 0, isCancelled)
+        if (isCancelled()) return emptyList()
+        return results.sortedWith(
+            compareBy(
+                { it.folderName.lowercase(Locale.getDefault()) },
+                { it.title.lowercase(Locale.getDefault()) }
+            )
+        )
     }
 
     private fun scanDirectory(
@@ -63,8 +74,11 @@ object FolderAudioScanner {
         treeUri: Uri,
         dirDocId: String,
         folderLabel: String,
-        out: MutableList<AudioTrack>
+        out: MutableList<AudioTrack>,
+        depth: Int,
+        isCancelled: () -> Boolean
     ) {
+        if (isCancelled() || depth > MAX_DEPTH) return
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, dirDocId)
         val projection = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
@@ -79,6 +93,7 @@ object FolderAudioScanner {
                 val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
                 val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
                 while (cursor.moveToNext()) {
+                    if (isCancelled()) return
                     val docId = if (idCol >= 0) cursor.getString(idCol) else continue
                     val name = if (nameCol >= 0) cursor.getString(nameCol) ?: "" else ""
                     val mime = if (mimeCol >= 0) cursor.getString(mimeCol) ?: "" else ""
@@ -98,7 +113,8 @@ object FolderAudioScanner {
                                 durationMs = 0L,
                                 folderName = folderLabel,
                                 folderUri = childrenUri.toString(),
-                                displayName = name
+                                displayName = name,
+                                folderKey = "${treeUri}::$folderLabel"
                             )
                         )
                     }
@@ -108,7 +124,8 @@ object FolderAudioScanner {
         }
 
         for ((subDocId, subLabel) in subDirs) {
-            scanDirectory(context, treeUri, subDocId, subLabel, out)
+            if (isCancelled()) return
+            scanDirectory(context, treeUri, subDocId, subLabel, out, depth + 1, isCancelled)
         }
     }
 

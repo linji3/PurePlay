@@ -106,10 +106,10 @@
 
             <ImageButton
                 android:id="@+id/btnBack"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="返回"
+                android:contentDescription="@string/back"
                 android:src="@drawable/ic_back" />
 
             <TextView
@@ -127,9 +127,11 @@
             <TextView
                 android:id="@+id/btnResetZoom"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
+                android:layout_height="48dp"
                 android:layout_marginEnd="6dp"
                 android:background="@drawable/bg_pill"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center"
                 android:paddingHorizontal="12dp"
                 android:text="@string/reset_zoom"
@@ -140,10 +142,10 @@
 
             <ImageButton
                 android:id="@+id/btnRotate"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="旋转屏幕"
+                android:contentDescription="@string/rotate_screen"
                 android:src="@drawable/ic_rotate" />
         </LinearLayout>
 
@@ -160,7 +162,7 @@
                 android:layout_width="56dp"
                 android:layout_height="56dp"
                 android:background="@drawable/bg_circle_btn"
-                android:contentDescription="倒退10秒"
+                android:contentDescription="@string/rewind_10"
                 android:padding="14dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_rewind_10" />
@@ -171,7 +173,7 @@
                 android:layout_height="72dp"
                 android:layout_marginHorizontal="28dp"
                 android:background="@drawable/bg_circle_btn"
-                android:contentDescription="播放/暂停"
+                android:contentDescription="@string/play_pause"
                 android:padding="18dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_pause" />
@@ -181,7 +183,7 @@
                 android:layout_width="56dp"
                 android:layout_height="56dp"
                 android:background="@drawable/bg_circle_btn"
-                android:contentDescription="快进10秒"
+                android:contentDescription="@string/forward_10"
                 android:padding="14dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_forward_10" />
@@ -243,11 +245,11 @@
 
                 <ImageButton
                     android:id="@+id/btnLock"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="锁屏"
-                    android:src="@drawable/ic_unlock" />
+                    android:contentDescription="@string/lock_screen"
+                    android:src="@drawable/ic_lock" />
 
                 <View
                     android:layout_width="0dp"
@@ -257,9 +259,11 @@
                 <TextView
                     android:id="@+id/btnSpeed"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="48dp"
                     android:layout_marginEnd="10dp"
                     android:background="@drawable/bg_pill"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:gravity="center"
                     android:paddingHorizontal="14dp"
                     android:text="1.0x"
@@ -270,11 +274,13 @@
                 <TextView
                     android:id="@+id/btnAspect"
                     android:layout_width="wrap_content"
-                    android:layout_height="34dp"
+                    android:layout_height="48dp"
                     android:background="@drawable/bg_pill"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:gravity="center"
                     android:paddingHorizontal="14dp"
-                    android:text="适应"
+                    android:text="@string/aspect_fit"
                     android:textColor="@color/text_primary"
                     android:textSize="13sp" />
             </LinearLayout>
@@ -289,10 +295,10 @@
         android:layout_gravity="start|center_vertical"
         android:layout_marginStart="20dp"
         android:background="@drawable/bg_circle_btn"
-        android:contentDescription="解锁屏幕"
+        android:contentDescription="@string/unlock_screen"
         android:padding="12dp"
         android:scaleType="fitCenter"
-        android:src="@drawable/ic_lock"
+        android:src="@drawable/ic_unlock"
         android:visibility="gone" />
 
 </FrameLayout>

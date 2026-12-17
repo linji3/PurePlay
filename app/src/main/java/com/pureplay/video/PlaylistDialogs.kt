@@ -10,7 +10,7 @@ object PlaylistDialogs {
 
     fun showCreatePlaylistDialog(context: Context, onCreated: (UserPlaylist) -> Unit) {
         val input = EditText(context).apply {
-            hint = "输入歌单名称"
+            hint = context.getString(R.string.playlist_name_hint)
             setSingleLine(true)
         }
         val container = FrameLayout(context).apply {
@@ -19,18 +19,46 @@ object PlaylistDialogs {
             addView(input)
         }
         MaterialAlertDialogBuilder(context)
-            .setTitle("新建歌单")
+            .setTitle(R.string.create_playlist_title)
             .setView(container)
-            .setPositiveButton("创建") { _, _ ->
+            .setPositiveButton(R.string.create) { _, _ ->
                 val name = input.text.toString().trim()
                 if (name.isEmpty()) {
-                    Toast.makeText(context, "请输入歌单名称", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, R.string.please_enter_playlist_name, Toast.LENGTH_SHORT).show()
                 } else {
                     val created = PlaylistRepository.createPlaylist(context, name)
                     onCreated(created)
                 }
             }
-            .setNegativeButton("取消", null)
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    fun showRenamePlaylistDialog(context: Context, playlist: UserPlaylist, onRenamed: () -> Unit) {
+        val input = EditText(context).apply {
+            hint = context.getString(R.string.playlist_name_hint)
+            setSingleLine(true)
+            setText(playlist.name)
+            setSelection(text.length)
+        }
+        val container = FrameLayout(context).apply {
+            val pad = (20 * context.resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, 0)
+            addView(input)
+        }
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.rename_playlist)
+            .setView(container)
+            .setPositiveButton(R.string.save) { _, _ ->
+                val name = input.text.toString().trim()
+                if (name.isEmpty()) {
+                    Toast.makeText(context, R.string.please_enter_playlist_name, Toast.LENGTH_SHORT).show()
+                } else {
+                    PlaylistRepository.renamePlaylist(context, playlist.id, name)
+                    onRenamed()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -39,24 +67,37 @@ object PlaylistDialogs {
         if (playlists.isEmpty()) {
             showCreatePlaylistDialog(context) { created ->
                 PlaylistRepository.addTrack(context, created.id, track)
-                Toast.makeText(context, "已添加到「${created.name}」", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.added_to_playlist, created.name),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
             return
         }
 
-        val names = playlists.map { "${it.name} (${it.tracks.size})" } + "+ 新建歌单"
+        val names = playlists.map { "${it.name} (${it.tracks.size})" } +
+            context.getString(R.string.new_playlist_option)
         MaterialAlertDialogBuilder(context)
-            .setTitle("添加到歌单")
+            .setTitle(R.string.add_to_playlist)
             .setItems(names.toTypedArray()) { _, which ->
                 if (which == playlists.size) {
                     showCreatePlaylistDialog(context) { created ->
                         PlaylistRepository.addTrack(context, created.id, track)
-                        Toast.makeText(context, "已添加到「${created.name}」", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.added_to_playlist, created.name),
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 } else {
                     val target = playlists[which]
                     val added = PlaylistRepository.addTrack(context, target.id, track)
-                    val msg = if (added) "已添加到「${target.name}」" else "该歌曲已在「${target.name}」中"
+                    val msg = if (added) {
+                        context.getString(R.string.added_to_playlist, target.name)
+                    } else {
+                        context.getString(R.string.already_in_playlist, target.name)
+                    }
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
             }

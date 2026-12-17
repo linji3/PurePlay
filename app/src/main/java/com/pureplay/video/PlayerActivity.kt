@@ -2,14 +2,17 @@ package com.pureplay.video
 
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
+import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Rational
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
@@ -20,11 +23,15 @@ import android.view.ViewParent
 import android.view.animation.DecelerateInterpolator
 import android.widget.SeekBar
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
@@ -32,6 +39,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.ui.AspectRatioFrameLayout
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.pureplay.video.databinding.ActivityPlayerBinding
 import kotlin.math.abs
 
@@ -46,6 +54,9 @@ class PlayerActivity : AppCompatActivity() {
         private const val AUTO_HIDE_DELAY_MS = 3_500L
         private const val MIN_SCALE = 0.75f
         private const val MAX_SCALE = 6.0f
+        private const val ORIENTATION_AUTO = 0
+        private const val ORIENTATION_PORTRAIT = 1
+        private const val ORIENTATION_LANDSCAPE = 2
     }
 
     private lateinit var binding: ActivityPlayerBinding
@@ -64,14 +75,24 @@ class PlayerActivity : AppCompatActivity() {
     private var normalSpeed = 1.0f
     private val speedOptions = floatArrayOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
     private var speedIndex = 2
+    private var progressRunning = false
+    private var errorDialogShowing = false
+    private var isInPip = false
 
     private val resizeModes = intArrayOf(
         AspectRatioFrameLayout.RESIZE_MODE_FIT,
         AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
         AspectRatioFrameLayout.RESIZE_MODE_FILL
     )
-    private val resizeLabels = arrayOf("适应", "填充", "拉伸")
+    private val resizeLabelRes = intArrayOf(
+        R.string.aspect_fit,
+        R.string.aspect_crop,
+        R.string.aspect_fill
+    )
     private var resizeIndex = 0
+    private var orientationMode = ORIENTATION_AUTO
+    private var lastVideoWidth = 0
+    private var lastVideoHeight = 0
 
     // Pinch-to-zoom & pan state
     private var scaleFactor = 1.0f
@@ -125,8 +146,9 @@ class PlayerActivity : AppCompatActivity() {
 
     private val progressRunnable = object : Runnable {
         override fun run() {
+            if (!progressRunning) return
             updateProgress()
-            handler.postDelayed(this, 250)
+            if (progressRunning) handler.postDelayed(this, 250)
         }
     }
 
@@ -139,6 +161,17 @@ class PlayerActivity : AppCompatActivity() {
         touchSlop = ViewConfiguration.get(this).scaledTouchSlop
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (isLocked) {
+                    toggleFloatingUnlock()
+                    showCenterHud(getString(R.string.locked_back_hint))
+                } else {
+                    finish()
+                }
+            }
+        })
 
         setupControls()
         setupGestures()
@@ -176,23 +209,36 @@ class PlayerActivity : AppCompatActivity() {
         val title = intent.getStringExtra(EXTRA_TITLE)
             ?: FormatUtils.resolveDisplayName(this, uri)
         binding.tvVideoTitle.text = title
-        initPlayer(uri)
+        initPlayer(uri, title)
     }
 
-    private fun initPlayer(uri: Uri) {
+    private fun initPlayer(uri: Uri, title: String? = null) {
         releasePlayer()
         resetZoom(animated = false)
+        errorDialogShowing = false
 
         val renderersFactory = DefaultRenderersFactory(this)
             .setEnableDecoderFallback(true)
 
-        val exoPlayer = ExoPlayer.Builder(this, renderersFactory).build()
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+
+        val exoPlayer = ExoPlayer.Builder(this, renderersFactory)
+            .setAudioAttributes(audioAttributes, true)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
         exoPlayer.setSeekParameters(SeekParameters.EXACT)
         player = exoPlayer
         binding.playerView.player = exoPlayer
 
         val savedPos = getSavedPosition(uri)
-        val mediaItem = MediaItem.fromUri(uri)
+        val mediaTitle = title ?: FormatUtils.resolveDisplayName(this, uri)
+        val mediaItem = MediaItem.Builder()
+            .setUri(uri)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(mediaTitle).build())
+            .build()
         exoPlayer.setMediaItem(mediaItem)
         if (savedPos > 2000L) {
             exoPlayer.seekTo(savedPos)
@@ -224,6 +270,7 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 if (playbackState == Player.STATE_ENDED) {
                     showControls()
+                    updatePlayPauseIcon(false)
                     savePosition(uri, 0L)
                 }
                 updateProgress()
@@ -231,29 +278,76 @@ class PlayerActivity : AppCompatActivity() {
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0) {
-                    // Auto-orient landscape for wide videos if user hasn't forced orientation
-                    if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED &&
-                        videoSize.width > videoSize.height * 1.15f
-                    ) {
-                        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                    }
+                    lastVideoWidth = videoSize.width
+                    lastVideoHeight = videoSize.height
                 }
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                Toast.makeText(
-                    this@PlayerActivity,
-                    "无法播放该视频格式: ${error.errorCodeName}",
-                    Toast.LENGTH_LONG
-                ).show()
+                showPlaybackError(error)
             }
         })
 
-        handler.post(progressRunnable)
+        startProgressLoop()
         scheduleAutoHide()
     }
 
+    private fun showPlaybackError(error: PlaybackException) {
+        if (isFinishing || isDestroyed || errorDialogShowing) return
+        errorDialogShowing = true
+        val uri = currentUri
+        val title = binding.tvVideoTitle.text?.toString()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.playback_error_title)
+            .setMessage(getString(R.string.playback_error_message, error.errorCodeName))
+            .setPositiveButton(R.string.retry) { _, _ ->
+                errorDialogShowing = false
+                uri?.let { initPlayer(it, title) }
+            }
+            .setNeutralButton(R.string.open_with_other_app) { _, _ ->
+                errorDialogShowing = false
+                openWithOtherApp(uri)
+            }
+            .setNegativeButton(R.string.exit) { _, _ ->
+                errorDialogShowing = false
+                finish()
+            }
+            .setOnCancelListener { errorDialogShowing = false }
+            .show()
+    }
+
+    private fun openWithOtherApp(uri: Uri?) {
+        if (uri == null) return
+        try {
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "video/*")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(intent, getString(R.string.open_with_other_app)))
+        } catch (_: Exception) {
+            Toast.makeText(this, R.string.playback_error_title, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun startProgressLoop() {
+        if (progressRunning) return
+        progressRunning = true
+        handler.removeCallbacks(progressRunnable)
+        handler.post(progressRunnable)
+    }
+
+    private fun stopProgressLoop() {
+        progressRunning = false
+        handler.removeCallbacks(progressRunnable)
+    }
+
     private fun setupControls() {
+        binding.btnBack.contentDescription = getString(R.string.back)
+        binding.btnRotate.contentDescription = getString(R.string.rotate_screen)
+        binding.btnLock.contentDescription = getString(R.string.lock_screen)
+        binding.btnUnlockFloating.contentDescription = getString(R.string.unlock_screen)
+        binding.btnResetZoom.text = getString(R.string.reset_zoom)
+        binding.btnAspect.text = getString(resizeLabelRes[resizeIndex])
         binding.btnBack.setOnClickListener { finish() }
 
         binding.btnPlayPause.setOnClickListener {
@@ -279,14 +373,16 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         binding.btnRotate.setOnClickListener {
-            requestedOrientation = if (
-                resources.configuration.orientation ==
-                android.content.res.Configuration.ORIENTATION_LANDSCAPE
-            ) {
-                ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-            } else {
-                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            }
+            orientationMode = (orientationMode + 1) % 3
+            applyOrientation()
+            val label = getString(
+                when (orientationMode) {
+                    ORIENTATION_PORTRAIT -> R.string.orientation_portrait
+                    ORIENTATION_LANDSCAPE -> R.string.orientation_landscape
+                    else -> R.string.orientation_auto
+                }
+            )
+            showCenterHud(getString(R.string.orientation_hud, label))
             scheduleAutoHide()
         }
 
@@ -303,16 +399,17 @@ class PlayerActivity : AppCompatActivity() {
             normalSpeed = speedOptions[speedIndex]
             player?.setPlaybackSpeed(normalSpeed)
             binding.btnSpeed.text = "${normalSpeed}x"
-            showCenterHud("倍速 ${normalSpeed}x")
+            showCenterHud(getString(R.string.speed_hud, normalSpeed))
             scheduleAutoHide()
         }
 
         binding.btnAspect.setOnClickListener {
             resizeIndex = (resizeIndex + 1) % resizeModes.size
             binding.playerView.resizeMode = resizeModes[resizeIndex]
-            binding.btnAspect.text = resizeLabels[resizeIndex]
+            val label = getString(resizeLabelRes[resizeIndex])
+            binding.btnAspect.text = label
             resetZoom(animated = true)
-            showCenterHud("画面: ${resizeLabels[resizeIndex]}")
+            showCenterHud(getString(R.string.aspect_hud, label))
             scheduleAutoHide()
         }
 
@@ -353,10 +450,18 @@ class PlayerActivity : AppCompatActivity() {
         })
     }
 
+    private fun applyOrientation() {
+        requestedOrientation = when (orientationMode) {
+            ORIENTATION_PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            ORIENTATION_LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
     private fun setupGestures() {
         scaleDetector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
-                if (isLocked) return false
+                if (isLocked || isInPip) return false
                 isScaling = true
                 swipeMode = SwipeMode.NONE
                 lastFocusX = detector.focusX
@@ -387,9 +492,9 @@ class PlayerActivity : AppCompatActivity() {
                 applyTransform(target)
 
                 val hudText = if (scaleFactor > 1.05f) {
-                    String.format("%.1fx · 单指可移动画面", scaleFactor)
+                    getString(R.string.scale_pan_hint, scaleFactor)
                 } else {
-                    String.format("%.1fx", scaleFactor)
+                    String.format(java.util.Locale.US, "%.1fx", scaleFactor)
                 }
                 showCenterHud(hudText)
                 updateResetZoomButton()
@@ -445,14 +550,14 @@ class PlayerActivity : AppCompatActivity() {
                     else -> {
                         togglePlayPause()
                         val playing = player?.isPlaying == true
-                        showCenterHud(if (playing) "播放" else "暂停")
+                        showCenterHud(getString(if (playing) R.string.play else R.string.pause))
                     }
                 }
                 return true
             }
 
             override fun onLongPress(e: MotionEvent) {
-                if (isLocked || isScaling || swipeMode != SwipeMode.NONE) return
+                if (isLocked || isInPip || isScaling || swipeMode != SwipeMode.NONE) return
                 if (player?.isPlaying == true) {
                     isLongPressSpeed = true
                     player?.setPlaybackSpeed(2.0f)
@@ -490,7 +595,7 @@ class PlayerActivity : AppCompatActivity() {
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    if (isLocked || isScaling || isLongPressSpeed || event.pointerCount > 1) {
+                    if (isLocked || isInPip || isScaling || isLongPressSpeed || event.pointerCount > 1) {
                         return@setOnTouchListener true
                     }
 
@@ -566,7 +671,7 @@ class PlayerActivity : AppCompatActivity() {
                             val lp = window.attributes
                             lp.screenBrightness = newBright
                             window.attributes = lp
-                            showCenterHud("亮度 ${(newBright * 100).toInt()}%")
+                            showCenterHud(getString(R.string.brightness_hud, (newBright * 100).toInt()))
                         }
 
                         SwipeMode.VOLUME -> {
@@ -577,7 +682,7 @@ class PlayerActivity : AppCompatActivity() {
                             val volInt = swipeVolumeFloat.toInt()
                             audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, volInt, 0)
                             val pct = ((volInt.toFloat() / maxVolume) * 100).toInt()
-                            showCenterHud("音量 $pct%")
+                            showCenterHud(getString(R.string.volume_hud, pct))
                         }
 
                         SwipeMode.NONE -> {}
@@ -711,6 +816,9 @@ class PlayerActivity : AppCompatActivity() {
         binding.btnPlayPause.setImageResource(
             if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play
         )
+        binding.btnPlayPause.contentDescription = getString(
+            if (isPlaying) R.string.pause else R.string.play
+        )
     }
 
     private fun requestScrubSeek(targetMs: Long) {
@@ -756,7 +864,9 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showControls() {
+        if (isInPip) return
         controlsVisible = true
+        binding.controlsOverlay.animate().cancel()
         binding.controlsOverlay.visibility = View.VISIBLE
         binding.controlsOverlay.animate().alpha(1f).setDuration(150).start()
         scheduleAutoHide()
@@ -765,14 +875,29 @@ class PlayerActivity : AppCompatActivity() {
     private fun hideControls() {
         controlsVisible = false
         handler.removeCallbacks(hideControlsRunnable)
+        binding.controlsOverlay.animate().cancel()
         binding.controlsOverlay.animate().alpha(0f).setDuration(180).withEndAction {
             if (!controlsVisible) binding.controlsOverlay.visibility = View.GONE
         }.start()
     }
 
+    private fun hideTransientOverlays() {
+        handler.removeCallbacks(hideHudRunnable)
+        handler.removeCallbacks(hideDoubleTapLeftRunnable)
+        handler.removeCallbacks(hideDoubleTapRightRunnable)
+        handler.removeCallbacks(hideUnlockRunnable)
+        binding.tvCenterHud.animate().cancel()
+        binding.tvCenterHud.visibility = View.GONE
+        binding.tvCenterHud.alpha = 1f
+        binding.tvDoubleTapLeft.visibility = View.GONE
+        binding.tvDoubleTapRight.visibility = View.GONE
+        binding.tvSpeedBadge.visibility = View.GONE
+        binding.btnUnlockFloating.visibility = View.GONE
+    }
+
     private fun scheduleAutoHide() {
         handler.removeCallbacks(hideControlsRunnable)
-        if (player?.isPlaying == true && !isUserSeeking) {
+        if (player?.isPlaying == true && !isUserSeeking && !isInPip) {
             handler.postDelayed(hideControlsRunnable, AUTO_HIDE_DELAY_MS)
         }
     }
@@ -803,6 +928,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showCenterHud(text: String) {
+        if (isInPip) return
         handler.removeCallbacks(hideHudRunnable)
         binding.tvCenterHud.animate().cancel()
         binding.tvCenterHud.alpha = 1f
@@ -812,6 +938,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showDoubleTapFeedback(side: Int, accumMs: Long) {
+        if (isInPip) return
         val sec = (accumMs / 1000).toInt()
         if (side < 0) {
             handler.removeCallbacks(hideDoubleTapLeftRunnable)
@@ -850,24 +977,79 @@ class PlayerActivity : AppCompatActivity() {
             .getLong(uri.toString(), 0L)
     }
 
+    private fun enterPipIfPossible() {
+        if (isFinishing || isDestroyed || isInPip || isLocked) return
+        if (player?.isPlaying != true) return
+        val ratio = if (lastVideoWidth > 0 && lastVideoHeight > 0) {
+            Rational(lastVideoWidth, lastVideoHeight)
+        } else {
+            Rational(16, 9)
+        }
+        val params = PictureInPictureParams.Builder()
+            .setAspectRatio(ratio)
+            .build()
+        try {
+            enterPictureInPictureMode(params)
+        } catch (_: Exception) {
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        enterPipIfPossible()
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        isInPip = isInPictureInPictureMode
+        if (isInPictureInPictureMode) {
+            if (isLocked) {
+                isLocked = false
+            }
+            controlsVisible = false
+            handler.removeCallbacks(hideControlsRunnable)
+            binding.controlsOverlay.animate().cancel()
+            binding.controlsOverlay.visibility = View.GONE
+            hideTransientOverlays()
+        } else {
+            updateResetZoomButton()
+            showControls()
+            startProgressLoop()
+            updateProgress()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (player != null) startProgressLoop()
+    }
+
     override fun onPause() {
         super.onPause()
         saveCurrentPosition()
-        player?.pause()
+        if (!isInPictureInPictureMode && !isInPip) {
+            player?.pause()
+        }
+        stopProgressLoop()
     }
 
     override fun onDestroy() {
-        super.onDestroy()
+        stopProgressLoop()
         handler.removeCallbacksAndMessages(null)
         releasePlayer()
+        super.onDestroy()
     }
 
     private fun releasePlayer() {
+        stopProgressLoop()
         handler.removeCallbacks(scrubTimeoutRunnable)
+        handler.removeCallbacks(hideControlsRunnable)
         isSeekInFlight = false
         pendingScrubMs = -1L
         lastDispatchedScrubMs = -1L
         wasPlayingBeforeSeek = false
+        isLongPressSpeed = false
+        binding.playerView.player = null
         player?.release()
         player = null
     }

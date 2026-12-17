@@ -69,6 +69,7 @@ object FormatUtils {
             } catch (_: Exception) {
             }
         }
-        return uri.lastPathSegment?.substringAfterLast('/') ?: "视频"
+        return uri.lastPathSegment?.substringAfterLast('/')
+            ?: context.getString(R.string.video_fallback)
     }
 }
