@@ -2,21 +2,21 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="10dp"
-    android:background="@drawable/bg_pill"
+    android:layout_marginBottom="@dimen/space_4"
+    android:background="@drawable/bg_card"
     android:foreground="?attr/selectableItemBackground"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="14dp">
+    android:padding="@dimen/list_card_padding">
 
     <FrameLayout
-        android:layout_width="44dp"
-        android:layout_height="44dp"
+        android:layout_width="@dimen/avatar_md"
+        android:layout_height="@dimen/avatar_md"
         android:background="@drawable/bg_circle_btn">
 
         <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
+            android:layout_width="@dimen/icon_md"
+            android:layout_height="@dimen/icon_md"
             android:layout_gravity="center"
             android:contentDescription="@null"
             android:src="@drawable/ic_playlist"
@@ -26,7 +26,7 @@
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="14dp"
+        android:layout_marginStart="@dimen/space_4"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -36,26 +36,25 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/text_primary"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            android:textAppearance="@style/TextAppearance.PurePlay.BodyBold"
+            android:textColor="@color/text_primary" />
 
         <TextView
             android:id="@+id/tvCount"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            android:layout_marginTop="@dimen/space_2"
+            android:textAppearance="@style/TextAppearance.PurePlay.Label"
+            android:textColor="@color/text_secondary" />
     </LinearLayout>
 
     <ImageButton
         android:id="@+id/btnDelete"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
+        android:layout_width="@dimen/touch_min"
+        android:layout_height="@dimen/touch_min"
         android:background="?attr/selectableItemBackgroundBorderless"
         android:contentDescription="@string/delete_playlist"
-        android:padding="11dp"
+        android:padding="@dimen/space_4"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_delete"
         android:tint="@color/text_secondary" />

@@ -5,8 +5,8 @@
     android:layout_height="wrap_content"
     android:background="?attr/selectableItemBackground"
     android:gravity="center"
-    android:lineSpacingExtra="4dp"
-    android:paddingHorizontal="12dp"
-    android:paddingVertical="10dp"
-    android:textColor="@color/text_secondary"
-    android:textSize="15sp" />
+    android:lineSpacingExtra="@dimen/space_2"
+    android:paddingHorizontal="@dimen/space_4"
+    android:paddingVertical="@dimen/space_4"
+    android:textAppearance="@style/TextAppearance.PurePlay.Body"
+    android:textColor="@color/text_secondary" />

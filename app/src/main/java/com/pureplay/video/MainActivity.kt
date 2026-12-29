@@ -317,8 +317,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateTabStyles() {
-        val activeBg = ContextCompat.getColor(this, R.color.bg_card)
-        val activeText = Color.WHITE
+        val activeText = ContextCompat.getColor(this, R.color.text_primary)
         val inactiveText = ContextCompat.getColor(this, R.color.text_secondary)
 
         val tabs = listOf(
@@ -327,7 +326,11 @@ class MainActivity : AppCompatActivity() {
             binding.tabPlaylist to (currentTab == Tab.PLAYLIST)
         )
         for ((view, active) in tabs) {
-            view.setBackgroundColor(if (active) activeBg else Color.TRANSPARENT)
+            if (active) {
+                view.setBackgroundResource(R.drawable.bg_tab_active)
+            } else {
+                view.setBackgroundColor(Color.TRANSPARENT)
+            }
             view.setTextColor(if (active) activeText else inactiveText)
             view.setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
             view.isSelected = active

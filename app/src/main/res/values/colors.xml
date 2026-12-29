@@ -1,10 +1,24 @@
 <resources>
+    <!-- Surfaces -->
     <color name="bg_black">#000000</color>
     <color name="bg_surface">#121212</color>
     <color name="bg_card">#1C1C1E</color>
+    <color name="pill_bg">#B31C1C1E</color>
+
+    <!-- Brand -->
     <color name="accent">#38BDF8</color>
+    <color name="on_accent">#000000</color>
+
+    <!-- Text -->
     <color name="text_primary">#FFFFFF</color>
     <color name="text_secondary">#A1A1AA</color>
+
+    <!-- Overlays / controls -->
     <color name="overlay_dark">#99000000</color>
-    <color name="pill_bg">#B31C1C1E</color>
+    <color name="overlay_scrim">#44000000</color>
+    <color name="overlay_bar">#88000000</color>
+    <color name="bg_circle">#66000000</color>
+
+    <!-- Icons -->
+    <color name="icon_white">#FFFFFF</color>
 </resources>

@@ -2,17 +2,18 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginTop="12dp"
-    android:layout_marginBottom="4dp"
+    android:layout_marginTop="@dimen/space_4"
+    android:layout_marginBottom="@dimen/space_2"
     android:background="?attr/selectableItemBackground"
     android:gravity="center_vertical"
+    android:minHeight="@dimen/touch_min"
     android:orientation="horizontal"
-    android:paddingHorizontal="6dp"
-    android:paddingVertical="8dp">
+    android:paddingHorizontal="@dimen/space_3"
+    android:paddingVertical="@dimen/space_3">
 
     <ImageView
-        android:layout_width="18dp"
-        android:layout_height="18dp"
+        android:layout_width="@dimen/icon_sm"
+        android:layout_height="@dimen/icon_sm"
         android:contentDescription="@null"
         android:src="@drawable/ic_folder"
         android:tint="@color/accent" />
@@ -21,19 +22,19 @@
         android:id="@+id/tvFolderName"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
+        android:layout_marginStart="@dimen/space_3"
         android:layout_weight="1"
         android:ellipsize="middle"
         android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.PurePlay.BodySmall"
         android:textColor="@color/accent"
-        android:textSize="13sp"
         android:textStyle="bold" />
 
     <TextView
         android:id="@+id/tvFolderCount"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textColor="@color/text_secondary"
-        android:textSize="12sp" />
+        android:textAppearance="@style/TextAppearance.PurePlay.Label"
+        android:textColor="@color/text_secondary" />
 
 </LinearLayout>

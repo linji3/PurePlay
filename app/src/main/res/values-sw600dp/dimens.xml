@@ -1,0 +1,7 @@
+<resources>
+    <!-- Material 3 Medium window size class (600–839dp): centered content, roomier margins -->
+    <dimen name="content_max_width">720dp</dimen>
+    <dimen name="screen_padding_horizontal">32dp</dimen>
+    <dimen name="audio_padding_horizontal">64dp</dimen>
+    <dimen name="disc_size">280dp</dimen>
+</resources>

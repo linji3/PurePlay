@@ -1,0 +1,41 @@
+<resources>
+    <!-- Spacing: 4dp / 8dp rhythm -->
+    <dimen name="space_0">0dp</dimen>
+    <dimen name="space_1">2dp</dimen>
+    <dimen name="space_2">4dp</dimen>
+    <dimen name="space_3">8dp</dimen>
+    <dimen name="space_4">12dp</dimen>
+    <dimen name="space_5">16dp</dimen>
+    <dimen name="space_6">20dp</dimen>
+    <dimen name="space_7">24dp</dimen>
+    <dimen name="space_8">32dp</dimen>
+    <dimen name="space_9">40dp</dimen>
+    <dimen name="space_10">48dp</dimen>
+    <dimen name="space_11">64dp</dimen>
+
+    <!-- Radius -->
+    <dimen name="radius_sm">8dp</dimen>
+    <dimen name="radius_md">12dp</dimen>
+    <dimen name="radius_lg">16dp</dimen>
+    <dimen name="radius_pill">999dp</dimen>
+
+    <!-- Touch targets (HIG floor 44dp, M3 CTA 48dp) -->
+    <dimen name="touch_min">44dp</dimen>
+    <dimen name="touch_primary">48dp</dimen>
+    <dimen name="touch_cta">48dp</dimen>
+
+    <!-- Component sizes -->
+    <dimen name="tab_track_height">56dp</dimen>
+    <dimen name="list_card_padding">12dp</dimen>
+    <dimen name="avatar_md">44dp</dimen>
+    <dimen name="icon_sm">18dp</dimen>
+    <dimen name="icon_md">22dp</dimen>
+    <dimen name="icon_lg">24dp</dimen>
+    <dimen name="miniplayer_height">64dp</dimen>
+    <dimen name="disc_size">200dp</dimen>
+
+    <!-- Adaptive layout (M3 Window Size Classes; overridden in sw600dp / sw840dp) -->
+    <dimen name="content_max_width">480dp</dimen>
+    <dimen name="screen_padding_horizontal">20dp</dimen>
+    <dimen name="audio_padding_horizontal">24dp</dimen>
+</resources>

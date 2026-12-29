@@ -29,14 +29,13 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="start|center_vertical"
-        android:layout_marginStart="48dp"
+        android:layout_marginStart="@dimen/space_10"
         android:background="@drawable/bg_pill"
-        android:paddingHorizontal="18dp"
-        android:paddingVertical="10dp"
+        android:paddingHorizontal="@dimen/space_5"
+        android:paddingVertical="@dimen/space_4"
         android:text="-10s"
+        android:textAppearance="@style/TextAppearance.PurePlay.BodyBold"
         android:textColor="@color/text_primary"
-        android:textSize="16sp"
-        android:textStyle="bold"
         android:visibility="gone" />
 
     <TextView
@@ -44,14 +43,13 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="end|center_vertical"
-        android:layout_marginEnd="48dp"
+        android:layout_marginEnd="@dimen/space_10"
         android:background="@drawable/bg_pill"
-        android:paddingHorizontal="18dp"
-        android:paddingVertical="10dp"
+        android:paddingHorizontal="@dimen/space_5"
+        android:paddingVertical="@dimen/space_4"
         android:text="+10s"
+        android:textAppearance="@style/TextAppearance.PurePlay.BodyBold"
         android:textColor="@color/text_primary"
-        android:textSize="16sp"
-        android:textStyle="bold"
         android:visibility="gone" />
 
     <!-- Center Gesture HUD (Seek / Zoom / Volume / Brightness / 2x Speed) -->
@@ -62,11 +60,10 @@
         android:layout_gravity="center"
         android:background="@drawable/bg_pill"
         android:gravity="center"
-        android:paddingHorizontal="20dp"
-        android:paddingVertical="10dp"
+        android:paddingHorizontal="@dimen/space_6"
+        android:paddingVertical="@dimen/space_4"
+        android:textAppearance="@style/TextAppearance.PurePlay.BodyBold"
         android:textColor="@color/text_primary"
-        android:textSize="15sp"
-        android:textStyle="bold"
         android:visibility="gone" />
 
     <!-- Top-center 2x Speed Pill -->
@@ -75,14 +72,13 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|center_horizontal"
-        android:layout_marginTop="28dp"
+        android:layout_marginTop="@dimen/space_7"
         android:background="@drawable/bg_pill"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="6dp"
+        android:paddingHorizontal="@dimen/space_5"
+        android:paddingVertical="@dimen/space_3"
         android:text="@string/speed_2x_hint"
+        android:textAppearance="@style/TextAppearance.PurePlay.LabelBold"
         android:textColor="@color/accent"
-        android:textSize="13sp"
-        android:textStyle="bold"
         android:visibility="gone" />
 
     <!-- Controls Overlay -->
@@ -90,7 +86,7 @@
         android:id="@+id/controlsOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#44000000">
+        android:background="@color/overlay_scrim">
 
         <!-- Top Bar -->
         <LinearLayout
@@ -98,16 +94,16 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="top"
-            android:background="#88000000"
+            android:background="@color/overlay_bar"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="10dp">
+            android:paddingHorizontal="@dimen/space_4"
+            android:paddingVertical="@dimen/space_3">
 
             <ImageButton
                 android:id="@+id/btnBack"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="@dimen/touch_primary"
+                android:layout_height="@dimen/touch_primary"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/back"
                 android:src="@drawable/ic_back" />
@@ -116,34 +112,33 @@
                 android:id="@+id/tvVideoTitle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="8dp"
+                android:layout_marginHorizontal="@dimen/space_3"
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="@color/text_primary"
-                android:textSize="15sp"
-                android:textStyle="bold" />
+                android:textAppearance="@style/TextAppearance.PurePlay.BodyBold"
+                android:textColor="@color/text_primary" />
 
             <TextView
                 android:id="@+id/btnResetZoom"
                 android:layout_width="wrap_content"
-                android:layout_height="48dp"
-                android:layout_marginEnd="6dp"
+                android:layout_height="@dimen/touch_min"
+                android:layout_marginEnd="@dimen/space_3"
                 android:background="@drawable/bg_pill"
                 android:clickable="true"
                 android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:gravity="center"
-                android:paddingHorizontal="12dp"
+                android:paddingHorizontal="@dimen/space_4"
                 android:text="@string/reset_zoom"
+                android:textAppearance="@style/TextAppearance.PurePlay.LabelBold"
                 android:textColor="@color/accent"
-                android:textSize="12sp"
-                android:textStyle="bold"
                 android:visibility="gone" />
 
             <ImageButton
                 android:id="@+id/btnRotate"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="@dimen/touch_primary"
+                android:layout_height="@dimen/touch_primary"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/rotate_screen"
                 android:src="@drawable/ic_rotate" />
@@ -163,7 +158,7 @@
                 android:layout_height="56dp"
                 android:background="@drawable/bg_circle_btn"
                 android:contentDescription="@string/rewind_10"
-                android:padding="14dp"
+                android:padding="@dimen/space_5"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_rewind_10" />
 
@@ -171,10 +166,10 @@
                 android:id="@+id/btnPlayPause"
                 android:layout_width="72dp"
                 android:layout_height="72dp"
-                android:layout_marginHorizontal="28dp"
+                android:layout_marginHorizontal="@dimen/space_6"
                 android:background="@drawable/bg_circle_btn"
                 android:contentDescription="@string/play_pause"
-                android:padding="18dp"
+                android:padding="@dimen/space_6"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_pause" />
 
@@ -184,7 +179,7 @@
                 android:layout_height="56dp"
                 android:background="@drawable/bg_circle_btn"
                 android:contentDescription="@string/forward_10"
-                android:padding="14dp"
+                android:padding="@dimen/space_5"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_forward_10" />
         </LinearLayout>
@@ -195,11 +190,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
-            android:background="#88000000"
+            android:background="@color/overlay_bar"
             android:orientation="vertical"
-            android:paddingHorizontal="16dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="14dp">
+            android:paddingHorizontal="@dimen/space_5"
+            android:paddingTop="@dimen/space_3"
+            android:paddingBottom="@dimen/space_5">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -211,16 +206,15 @@
                     android:id="@+id/tvCurrentTime"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
                     android:text="00:00"
-                    android:textColor="@color/text_primary"
-                    android:textSize="12sp" />
+                    android:textAppearance="@style/TextAppearance.PurePlay.Mono"
+                    android:textColor="@color/text_primary" />
 
                 <SeekBar
                     android:id="@+id/seekBar"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="8dp"
+                    android:layout_marginHorizontal="@dimen/space_3"
                     android:layout_weight="1"
                     android:max="10000"
                     android:progressTint="@color/accent"
@@ -230,23 +224,22 @@
                     android:id="@+id/tvTotalTime"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
                     android:text="00:00"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
+                    android:textAppearance="@style/TextAppearance.PurePlay.Mono"
+                    android:textColor="@color/text_secondary" />
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="@dimen/space_2"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
                 <ImageButton
                     android:id="@+id/btnLock"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
+                    android:layout_width="@dimen/touch_primary"
+                    android:layout_height="@dimen/touch_primary"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/lock_screen"
                     android:src="@drawable/ic_lock" />
@@ -259,30 +252,31 @@
                 <TextView
                     android:id="@+id/btnSpeed"
                     android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:layout_marginEnd="10dp"
+                    android:layout_height="@dimen/touch_primary"
+                    android:layout_marginEnd="@dimen/space_4"
                     android:background="@drawable/bg_pill"
                     android:clickable="true"
                     android:focusable="true"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
                     android:gravity="center"
-                    android:paddingHorizontal="14dp"
+                    android:paddingHorizontal="@dimen/space_5"
                     android:text="1.0x"
-                    android:textColor="@color/text_primary"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:textAppearance="@style/TextAppearance.PurePlay.LabelBold"
+                    android:textColor="@color/text_primary" />
 
                 <TextView
                     android:id="@+id/btnAspect"
                     android:layout_width="wrap_content"
-                    android:layout_height="48dp"
+                    android:layout_height="@dimen/touch_primary"
                     android:background="@drawable/bg_pill"
                     android:clickable="true"
                     android:focusable="true"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
                     android:gravity="center"
-                    android:paddingHorizontal="14dp"
+                    android:paddingHorizontal="@dimen/space_5"
                     android:text="@string/aspect_fit"
-                    android:textColor="@color/text_primary"
-                    android:textSize="13sp" />
+                    android:textAppearance="@style/TextAppearance.PurePlay.Label"
+                    android:textColor="@color/text_primary" />
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>
@@ -290,13 +284,13 @@
     <!-- Unlock button shown when screen is locked -->
     <ImageButton
         android:id="@+id/btnUnlockFloating"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
+        android:layout_width="@dimen/touch_primary"
+        android:layout_height="@dimen/touch_primary"
         android:layout_gravity="start|center_vertical"
-        android:layout_marginStart="20dp"
+        android:layout_marginStart="@dimen/space_6"
         android:background="@drawable/bg_circle_btn"
         android:contentDescription="@string/unlock_screen"
-        android:padding="12dp"
+        android:padding="@dimen/space_4"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_unlock"
         android:visibility="gone" />
